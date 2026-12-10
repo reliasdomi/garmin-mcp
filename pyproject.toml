@@ -1,0 +1,11 @@
+[project]
+name = "garmin-mcp"
+version = "0.1.0"
+description = "Tus datos de Garmin Connect, guardados en tu Mac y consultables por Claude vía MCP."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "garminconnect>=0.3.22,<0.4",
+    "mcp>=2.3,<3",
+]

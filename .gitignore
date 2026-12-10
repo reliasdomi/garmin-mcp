@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.DS_Store
+# Por si alguien apunta GARMIN_MCP_HOME dentro del proyecto
+*.db
+garmin_tokens.json
+.env
