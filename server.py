@@ -1,4 +1,4 @@
-"""Servidor MCP local (stdio) para que Claude consulte tus datos de Garmin."""
+"""Servidor MCP local (stdio) para que un asistente consulte tus datos de Garmin."""
 
 from contextlib import closing, contextmanager
 from typing import Literal
@@ -13,21 +13,31 @@ mcp = MCPServer("garmin")
 
 @contextmanager
 def database():
-    """Base abierta; los errores le llegan a Claude con su texto (el SDK oculta los demás)."""
+    """Base abierta; los errores le llegan al cliente saneados (el SDK oculta los demás)."""
     try:
         with closing(garmin.db()) as con:
             yield con
+    except ToolError:
+        raise
     except Exception as e:
-        raise ToolError(f"{type(e).__name__}: {e}") from e
+        raise ToolError(f"{type(e).__name__}: {garmin.sanitize_text(str(e))}") from e
 
 
 @mcp.tool()
-def sync(days: int = 7) -> dict:
-    """Descarga de Garmin Connect los últimos `days` días (1 a 90) y los guarda en la Mac."""
-    if not 1 <= days <= 90:
-        raise ToolError("days debe estar entre 1 y 90.")
+def sync(
+    days: int | None = None,
+    start: str | None = None,
+    end: str | None = None,
+) -> dict:
+    """Descarga datos de Garmin Connect a la base local (máximo 90 días por llamada).
+    Usa `start` y `end` (YYYY-MM-DD) para un periodo concreto, o `days` para los últimos
+    N días (por omisión 7)."""
+    try:
+        garmin.sync_range(days=days, start=start, end=end)
+    except ValueError as e:
+        raise ToolError(str(e)) from e
     with database() as con:
-        return garmin.sync(garmin.connect(), days, con)
+        return garmin.sync(garmin.connect(), days, con, start=start, end=end)
 
 
 @mcp.tool()

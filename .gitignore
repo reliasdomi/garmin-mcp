@@ -3,5 +3,8 @@ __pycache__/
 .DS_Store
 # Por si alguien apunta GARMIN_MCP_HOME dentro del proyecto
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
 garmin_tokens.json
 .env
