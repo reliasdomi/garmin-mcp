@@ -1,17 +1,31 @@
-# garmin-mcp
+<div align="center">
 
-> **English summary:** Local MCP (Model Context Protocol) server that downloads your Garmin Connect data into a local SQLite database (`~/.garmin-mcp/garmin.db`, mode `0600`, outside the repo) and lets an assistant such as Claude query it. Free, MIT-licensed, no third-party relay. It relies on an unofficial Garmin API (`python-garminconnect`) and may break at any time. **Note:** sleep, HRV, training readiness, and activity parsing have not yet been verified against real Garmin Connect data. Full documentation in Spanish follows below.
+# ⌚ garmin-mcp
 
-## Qué es
+**Pregúntale a Claude por tu sueño, tu estrés y tus entrenamientos. Tus datos de Garmin se guardan en tu computadora.**
 
-`garmin-mcp` es un servidor MCP local (por `stdio`) compuesto por dos archivos:
+[![Tests](https://github.com/reliasdomi/garmin-mcp/actions/workflows/tests.yml/badge.svg)](https://github.com/reliasdomi/garmin-mcp/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white) ![MCP](https://img.shields.io/badge/MCP-stdio-111827) [![MIT](https://img.shields.io/badge/licencia-MIT-lightgrey)](LICENSE)
 
-- `garmin.py`: descarga tus datos de Garmin Connect mediante `python-garminconnect` y los guarda en una base SQLite local en `~/.garmin-mcp/garmin.db` (fuera del repositorio).
-- `server.py`: expone herramientas de solo lectura sobre esa base local —más una herramienta para sincronizar— para que un cliente MCP como Claude Code o Claude Desktop pueda consultar tus métricas.
+[Instalar](#instalar) · [Conectar con Claude](#conectar-con-claude) · [Privacidad](#privacidad) · [English](#english)
 
-Datos que descarga: sueño, variabilidad de la frecuencia cardiaca (HRV), estrés, frecuencia cardiaca, estadísticas diarias, disposición para entrenar (*training readiness*), estado de entrenamiento y actividades.
+</div>
 
-> **Estado del proyecto:** la extracción y el resumen de **sueño, variabilidad (HRV), disposición para entrenar y actividades aún no se han comprobado contra datos reales de Garmin Connect** (las pruebas actuales usan datos simulados sin red). Algunos campos pueden variar o aparecer vacíos según el modelo de reloj o la respuesta real de Garmin.
+> «Sincroniza los últimos 14 días y dime si dormí peor los días que entrené fuerte.»
+
+```mermaid
+flowchart LR
+    A[Reloj] --> B[Garmin Connect]
+    B -- sync --> C[(SQLite local<br>~/.garmin-mcp)]
+    C -- solo lectura --> D[Servidor MCP]
+    D -- respuestas filtradas --> E[Claude]
+```
+
+- **Sin intermediarios.** Tu computadora habla directo con Garmin y guarda todo en SQLite.
+- **Con filtro.** Antes de responder al asistente quita nombre, correo, ubicación e identificadores.
+- **Completo.** Sueño, HRV, estrés, frecuencia cardiaca, disposición y estado de entrenamiento, y actividades.
+
+> [!IMPORTANT]
+> Usa una **API no oficial** de Garmin y puede dejar de funcionar en cualquier momento. El formato de **sueño, HRV, disposición para entrenar y actividades aún no se ha comprobado contra datos reales**: algunos campos pueden variar o salir vacíos según el reloj.
 
 ## Instalar
 
@@ -116,3 +130,17 @@ Las pruebas no hacen llamadas de red (usan una API simulada):
 ```bash
 uv run python -m unittest
 ```
+
+## English
+
+Local MCP server that downloads your Garmin Connect data into a SQLite database on your machine (`~/.garmin-mcp/garmin.db`, mode `0600`) and lets an assistant such as Claude query it. No third-party relay. MIT licensed.
+
+```sh
+git clone https://github.com/reliasdomi/garmin-mcp.git && cd garmin-mcp
+uv sync --frozen
+uv run garmin.py login      # run it yourself, never hand your password to an assistant
+uv run garmin.py sync 30
+claude mcp add --scope user garmin -- uv run --directory "$PWD" --frozen server.py
+```
+
+It relies on an unofficial API and may break at any time. Sleep, HRV, training readiness and activity parsing have not been verified against real Garmin Connect data yet. Tool answers are sent to your model provider as part of the conversation.
