@@ -57,7 +57,7 @@ PRIVATE_PARTS = (
     "displayname", "fullname", "firstname", "lastname", "nickname",
     "deviceid", "activityname", "activityimages",
     "location", "latitude", "longitude", "polyline", "geopoint", "geopoly",
-    "timezone",
+    "timezone", "agegroup",
 )
 PRIVATE_EXACT = frozenset({"userpro"})
 
@@ -68,7 +68,7 @@ SELECT date,
   max(CASE kind WHEN 'hrv' THEN json_extract(data, '$.hrvSummary.lastNightAvg') END) AS hrv_last_night,
   max(CASE kind WHEN 'hrv' THEN json_extract(data, '$.hrvSummary.status') END) AS hrv_status,
   max(CASE kind WHEN 'stats' THEN json_extract(data, '$.restingHeartRate') END) AS resting_hr,
-  max(CASE kind WHEN 'stats' THEN json_extract(data, '$.averageStressLevel') END) AS stress_avg,
+  max(CASE WHEN kind = 'stats' AND json_extract(data, '$.averageStressLevel') >= 0 THEN json_extract(data, '$.averageStressLevel') END) AS stress_avg,
   max(CASE kind WHEN 'stats' THEN json_extract(data, '$.bodyBatteryHighestValue') END) AS body_battery_max,
   max(CASE kind WHEN 'stats' THEN json_extract(data, '$.totalSteps') END) AS steps,
   max(CASE kind WHEN 'training_readiness' THEN coalesce(json_extract(data, '$[0].score'), json_extract(data, '$.score')) END) AS training_readiness
@@ -321,6 +321,9 @@ def slim(value):
         out = {}
         for k, v in value.items():
             if v is None or _is_private_key(k):
+                continue
+            # -1 y -2 en estrés significan "sin medición", no un nivel.
+            if v in (-1, -2) and str(k).endswith("StressLevel"):
                 continue
             # Garmin usa el ID del reloj como llave (p. ej. en training_status).
             if isinstance(k, str) and k.isdigit() and len(k) >= 6:

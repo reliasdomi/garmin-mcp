@@ -21,11 +21,11 @@ flowchart LR
 ```
 
 - **Sin intermediarios.** Tu computadora habla directo con Garmin y guarda todo en SQLite.
-- **Con filtro.** Antes de responder al asistente quita nombre, correo, ubicación e identificadores.
+- **Con filtro.** Antes de responder al asistente quita nombre, correo, ubicación e identificadores de usuario y reloj.
 - **Completo.** Sueño, HRV, estrés, frecuencia cardiaca, disposición y estado de entrenamiento, y actividades.
 
 > [!IMPORTANT]
-> Usa una **API no oficial** de Garmin y puede dejar de funcionar en cualquier momento. El formato de **sueño, HRV, disposición para entrenar y actividades aún no se ha comprobado contra datos reales**: algunos campos pueden variar o salir vacíos según el reloj.
+> Usa una **API no oficial** de Garmin y puede dejar de funcionar en cualquier momento. La lectura se [comprobó con datos reales de un solo reloj y una sola cuenta](#qué-está-comprobado-con-datos-reales); **HRV, disposición y estado de entrenamiento siguen sin comprobar**.
 
 ## Instalar
 
@@ -120,8 +120,21 @@ Una vez conectado puedes pedirle, por ejemplo: «Sincroniza los últimos 14 día
 
 - **API no oficial:** depende de [python-garminconnect](https://github.com/cyberjunky/python-garminconnect). Garmin no ofrece soporte para este acceso y puede cambiar el inicio de sesión o sus endpoints en cualquier momento, haciendo que el proyecto deje de funcionar.
 - **Límites de peticiones:** pedir muchos datos seguidos puede causar bloqueos temporales (`429`). Cada llamada a `sync` tiene un tope de 90 días, hace una breve pausa entre peticiones y se detiene de inmediato ante errores de límite de peticiones o autenticación, conservando lo ya guardado.
-- **Sin comprobación con datos reales:** los formatos de sueño, variabilidad (HRV), disposición para entrenar y actividades aún no se han verificado contra respuestas reales de Garmin Connect.
 - **Uso personal:** pensado únicamente para consultar tu propia cuenta, bajo tu propia responsabilidad.
+
+## Qué está comprobado con datos reales
+
+Se usó la base local de **un solo reloj y una sola cuenta**, con pocos días con datos y una sola actividad. Con otro reloj los campos pueden cambiar o salir vacíos.
+
+| Dato | Resultado |
+| --- | --- |
+| Sueño | Duración y puntuación se leen bien |
+| Estrés, frecuencia cardiaca, pasos, body battery | Se leen bien; hay días vacíos. El estrés `-1`/`-2` (sin medición) se omite |
+| Actividades | La única actividad se guarda, se fecha y se filtra bien. Otros deportes, sin comprobar |
+| HRV y disposición para entrenar | **Sin comprobar:** Garmin devolvió vacío todos los días |
+| Estado de entrenamiento | **Sin comprobar:** todos los campos de métricas vinieron nulos |
+
+El filtro de privacidad se revisó con esos datos en `summary`, `daily_detail` y `activities`; `sync` solo se probó con una API simulada. No se quitan las horas locales y GMT (su diferencia revela tu desfase horario), la altitud de las actividades, los identificadores de actividad (`activityId`) ni el campo `id` del sueño.
 
 ## Pruebas
 
@@ -143,4 +156,4 @@ uv run garmin.py sync 30
 claude mcp add --scope user garmin -- uv run --directory "$PWD" --frozen server.py
 ```
 
-It relies on an unofficial API and may break at any time. Sleep, HRV, training readiness and activity parsing have not been verified against real Garmin Connect data yet. Tool answers are sent to your model provider as part of the conversation.
+It relies on an unofficial API and may break at any time. Parsing was checked against real data from **one watch and one account** (few days with data, a single activity): sleep duration and score, stress, heart rate, steps, body battery and that activity are read correctly; `-1`/`-2` stress (no measurement) is omitted. **HRV, training readiness and training status remain unverified** (Garmin returned them empty), as do other sports. The privacy filter was checked on that data for `summary`, `daily_detail` and `activities` (`sync` only with a fake API). It keeps local and GMT times (their difference reveals your UTC offset), activity altitude, `activityId` and the sleep `id`. Tool answers are sent to your model provider as part of the conversation.

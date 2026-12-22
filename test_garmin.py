@@ -337,6 +337,66 @@ class PrivacyTest(unittest.TestCase):
         self.assertNotIn("https://", cleaned)
 
 
+class RealShapeTest(unittest.TestCase):
+    """Imita la forma de las respuestas de Garmin; todos los valores son inventados."""
+
+    def setUp(self):
+        (garmin.HOME / "garmin.db").unlink(missing_ok=True)
+
+    def _save(self, con, day, kind, data):
+        con.execute("INSERT INTO daily VALUES (?, ?, ?, ?)", (day, kind, json.dumps(data), ""))
+
+    def test_summary_and_detail_with_and_without_measurements(self):
+        series = [{"startGMT": n, "value": 1} for n in range(30)]
+        with closing(garmin.db()) as con:
+            self._save(con, "2025-03-01", "sleep", {
+                "dailySleepDTO": {
+                    "userProfilePK": 1,
+                    "sleepTimeSeconds": 27000,
+                    "ageGroup": "INVENTADO",
+                    "sleepScores": {"overall": {"value": 70, "qualifierKey": "FAIR"}},
+                },
+                "sleepHeartRate": series,
+            })
+            self._save(con, "2025-03-01", "stats", {
+                "userProfileId": 1, "displayName": "x", "uuid": "x",
+                "restingHeartRate": 60, "averageStressLevel": 30,
+                "bodyBatteryHighestValue": 80, "totalSteps": 4000,
+            })
+            # Día sin reloj: esqueleto con nulos, respuestas vacías y centinelas de estrés.
+            self._save(con, "2025-03-02", "sleep", {"dailySleepDTO": {"sleepTimeSeconds": None}})
+            self._save(con, "2025-03-02", "hrv", {})
+            self._save(con, "2025-03-02", "training_readiness", [])
+            self._save(con, "2025-03-02", "stats", {"averageStressLevel": -1, "maxStressLevel": -2})
+            self._save(con, "2025-03-02", "stress", {"avgStressLevel": -1})
+
+            full, empty = garmin.summary(con, "2025-03-01", "2025-03-02")
+            self.assertEqual(
+                (full["sleep_hours"], full["sleep_score"], full["resting_hr"],
+                 full["stress_avg"], full["body_battery_max"], full["steps"]),
+                (7.5, 70, 60, 30, 80, 4000),
+            )
+            self.assertEqual({k for k, v in empty.items() if v is not None}, {"date"})
+            night = garmin.detail(con, "sleep", "2025-03-01", "2025-03-01")["2025-03-01"]
+            self.assertNotIn("userProfilePK", night["dailySleepDTO"])
+            self.assertNotIn("ageGroup", night["dailySleepDTO"])
+            self.assertEqual(night["sleepHeartRate"], "<30 puntos omitidos>")
+            self.assertEqual(garmin.detail(con, "stats", "2025-03-02", "2025-03-02"), {"2025-03-02": {}})
+            self.assertEqual(garmin.detail(con, "stress", "2025-03-02", "2025-03-02"), {"2025-03-02": {}})
+
+    def test_activity_identity_and_location_keys(self):
+        activity = {
+            "activityUUID": "x", "ownerFullName": "x", "userRoles": ["x"] * 30, "userPro": True,
+            "timeZoneId": 1, "deviceId": 1, "hasPolyline": True,
+            "startLatitude": 1.0, "endLongitude": 2.0, "locationName": "x", "activityName": "x",
+            "averageHR": 120.0, "hrTimeInZone_1": 5.0, "splitSummaries": [{"distance": 1.0}],
+        }
+        self.assertEqual(
+            garmin.slim(activity),
+            {"averageHR": 120.0, "hrTimeInZone_1": 5.0, "splitSummaries": [{"distance": 1.0}]},
+        )
+
+
 class CliTest(unittest.TestCase):
     def setUp(self):
         (garmin.HOME / "garmin.db").unlink(missing_ok=True)
